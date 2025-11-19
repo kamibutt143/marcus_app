@@ -1,6 +1,7 @@
 import os
 import logging
 from pathlib import Path
+import time
 # load .env early so modules that import environment variables see them
 from dotenv import load_dotenv
 from pathlib import Path as _PathForDotenv
@@ -35,12 +36,12 @@ def fetch_quote():
 def generate_content(quote_row):
     logger.info('Generating hook, story, title, and tags...')
     hook, story, title, tags, description, filename = gpt_client.generate_hook_and_story(quote_row)
-    logger.info(f'Hook: {hook}')
-    logger.info(f'Story: {story}')
-    logger.info(f'Title: {title}')
-    logger.info(f'Tags: {tags}')
-    logger.info(f'Description: {description}')
-    logger.info(f'Filename slug: {filename}')
+    # logger.info(f'Hook: {hook}')
+    # logger.info(f'Story: {story}')
+    # logger.info(f'Title: {title}')
+    # logger.info(f'Tags: {tags}')
+    # logger.info(f'Description: {description}')
+    # logger.info(f'Filename slug: {filename}')
     return hook, story, title, tags, description, filename
 
 
@@ -52,7 +53,7 @@ def prepare_item_folders(filename):
     videos_folder = item_folder / 'videos'
     for p in (item_folder, images_folder, voice_folder, videos_folder):
         p.mkdir(parents=True, exist_ok=True)
-        logger.info(f'Ensured folder exists: {p}')
+        #logger.info(f'Ensured folder exists: {p}')
     return item_folder, images_folder, voice_folder, videos_folder
 
 
@@ -64,7 +65,7 @@ def run_once(dry_run: bool = False):
 
     # 2. Generate hook, story, title, tags, and description
     hook, story, title, tags, description, filename = generate_content(quote_row)
-    exit(0)
+    
     item_folder, images_folder, voice_folder, videos_folder = prepare_item_folders(filename)
     
     if dry_run:
@@ -74,7 +75,7 @@ def run_once(dry_run: bool = False):
     # 3. Generate TTS audio
     voice = f"{hook} {story}"
     audio_path = tts.generate_tts(voice, voice_folder, filename)
-    logger.info(f'Audio saved to: audio_path={audio_path}')
+    #logger.info(f'Audio saved to: audio_path={audio_path}')
     
     # Optional: mix background music under voiceover if configured
     bg_music = os.environ.get('BACKGROUND_MUSIC_PATH')
@@ -87,18 +88,21 @@ def run_once(dry_run: bool = False):
             logger.info(f'Using mixed audio: {audio_path}')
         except Exception as e:
             logger.error(f'Background music mix failed: {e} — continuing with original voice audio')
-    logger.info(f'Audio path: {audio_path}')
+    #logger.info(f'Audio path: {audio_path}')
     #audio_path='./data/what_if_your_problem_is_the_path/voiceovers/what_if_your_problem_is_the_path_mixed.mp3'
+
+    audio_length_sec = utils.get_audio_duration(audio_path)
+    logger.info(f'Audio duration: {audio_length_sec:.1f}s')
     
     # 5. Generate image prompts
-    prompt_items = prompts.generate_prompts_for_story(hook, story)
+    prompt_items = prompts.generate_prompts_for_story(hook, story, audio_length_sec)
     
     # prompt_items = [{'text': 'person helping stranger in urban setting while others walk past, showing compassion in action. Inspired by the stoic theme: Stop arguing. Be the example today. photorealistic, cinematic lighting, golden hour glow, film photography aesthetic. Vertical 9:16 portrait format. High quality, photorealistic. No text, no watermarks, no logos.'}, {'text': 'person standing firm as storm clears behind them on hilltop, representing resilience. Inspired by the stoic theme: Stop arguing. Be the example today. dramatic atmosphere, volumetric lighting, deep shadows, rich color palette. Vertical 9:16 portrait format. High quality, photorealistic. No text, no watermarks, no logos.'}]
-    logger.info(f'Prompts: {prompt_items}')
+    #logger.info(f'Prompts: {prompt_items}')
 
     # 6. Generate images
     images = image_gen.generate_images(prompt_items, images_folder)    
-    logger.info(f'Generated images: {images}')
+    #logger.info(f'Generated images: {images}')
 
     # 7. Scale images to consistent 9:16 dimensions
     # scaled_images = []
@@ -123,13 +127,13 @@ def run_once(dry_run: bool = False):
         hook_text = hook
     )
     #captioned_video='./data/what_if_your_problem_is_the_path/videos/what_if_your_problem_is_the_path_captioned.mp4'
-    logger.info(f'Captioned video saved to: {captioned_video}')
+    #logger.info(f'Captioned video saved to: {captioned_video}')
     
     # 11. Export captioned video to disk with metadata (no uploads)
     export_root = Path(os.environ.get('EXPORT_FOLDER', Path(__file__).parent / 'export'))
     export_item = export_root / (filename or 'untitled')
     export_item.mkdir(parents=True, exist_ok=True)
-    logger.info(f'Export folder prepared: {export_item}')
+
     # Copy or move the captioned video into export folder
     export_video_path = export_item / 'video.mp4'
     try:
@@ -156,7 +160,6 @@ def run_once(dry_run: bool = False):
         'schedule': None,
         'created_at': datetime.now(timezone.utc).isoformat()
     }
-
     metadata_path = export_item / 'metadata.json'
     try:
         import json as _json
@@ -177,7 +180,9 @@ def run_once(dry_run: bool = False):
     logger.info(f'Uploaded folder to Google Drive: {uploaded}')
 
     logger.info('Done.')
-    sheets.mark_done(quote_row)
+    sheets.mark_done(quote_row, filename)
 
 if __name__ == '__main__':
-    run_once()
+    for i in range(10):
+        run_once()
+        time.sleep(5)

@@ -44,7 +44,7 @@ def fetch_pending_quote():
     logger.info('No pending quote rows found.')
     return None
 
-def mark_done(row):
+def mark_done(row, filename: Optional[str] = None):
     sheet_id = os.environ.get('GOOGLE_SHEET_ID')
     gc = _client()
     if gc is None:
@@ -55,4 +55,9 @@ def mark_done(row):
     status_cell_col = worksheet.find('status').col
     logger.debug(f'Updating status cell at row {row["_row"]}, col {status_cell_col} to Done')
     worksheet.update_cell(row['_row'], status_cell_col, 'Done')
+
+    filename_cell_col = worksheet.find('folderName').col
+    if filename is not None:
+        logger.debug(f'Updating filename cell at row {row["_row"]}, col {filename_cell_col} to {filename}')
+        worksheet.update_cell(row['_row'], filename_cell_col, filename)
     logger.info(f'Row {row["_row"]} marked Done.')

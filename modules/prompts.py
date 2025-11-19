@@ -2,92 +2,100 @@ import os, logging
 
 logger = logging.getLogger("pipeline.prompts")
 
-# Visual style templates optimized for Google Imagen 4.0
+# Visual styles optimized for Imagen 4.0 Ultra clarity & human realism
 VISUAL_STYLES = [
-    "photorealistic, cinematic lighting, golden hour glow, film photography aesthetic",
-    "dramatic atmosphere, volumetric lighting, deep shadows, rich color palette",
-    "epic composition, dynamic perspective, high contrast, professional cinematography",
-    "intimate portrait style, natural soft light, emotional resonance, depth of field",
-    "powerful low angle view, dramatic sky, bold composition, striking visual impact"
+    "cinematic soft lighting, warm highlights, subtle contrast, filmic realism",
+    "golden hour side lighting, shallow depth of field, high dynamic range",
+    "moody atmospheric lighting, soft shadows, natural tones",
+    "clean minimal composition, balanced contrast, photorealistic clarity",
+    "dramatic rim lighting, deep shadows, contemplative mood"
 ]
 
-# Scene elements optimized for Imagen's strengths (realism, lighting, composition)
-# Focus on human subjects demonstrating stoic principles through action
+# Expanded philosophical-stoic scene elements (NO horror, NO chaos)
 SCENE_ELEMENTS = [
-    "person helping stranger in urban setting while others walk past, showing compassion in action",
-    "solitary figure standing calmly on mountain peak at sunrise, symbolizing inner strength",
-    "close-up of person's hands writing in leather journal by morning window light, reflecting on wisdom",
-    "individual training alone at dawn while city sleeps, demonstrating discipline and focus",
-    "calm person walking purposefully through chaotic crowded street, embodying stoic composure",
-    "someone reading ancient philosophy book in quiet library with dust particles in light beam",
-    "person standing firm as storm clears behind them on hilltop, representing resilience",
-    "focused individual practicing martial arts at sunrise, showing dedication and self-mastery"
+    # Stoic discipline & calm in action
+    "a calm person standing still in a busy street, composed and focused",
+    "an individual journaling beside a softly lit window at dawn, reflective mood",
+    "a lone figure walking steadily through morning fog, disciplined purpose",
+    "a person reading an ancient philosophy book in a quiet library",
+    "a figure meditating on a cliff at sunrise, serene atmosphere",
+    "a person training alone in early morning light, showing inner discipline",
+    "a thoughtful person gazing at the horizon, hands behind back, contemplative",
+    "a figure standing strong as winds blow lightly, symbolizing inner resilience",
+    
+    # Stronger closing visuals
+    "a silhouette standing atop a hill as first light breaks, hopeful and grounded",
+    "a person closing their eyes and breathing deeply, peaceful transformation"
 ]
 
-def generate_prompts_for_story(hook, story):
-    """Generate high-quality prompts optimized for Google Imagen 4.0 Ultra.
-    
-    Imagen 4.0 excels at:
-    - Photorealistic rendering with accurate lighting
-    - Natural human poses and expressions
-    - Architectural and environmental detail
-    - Text-free compositions
-    
-    Prompt structure: [Scene] + [Style] + [Technical specs]
+def generate_prompts_for_story(hook, story, audio_seconds=25):
     """
-    words = len(story.split())
-    n = 2
-    if words > 240:
-        n = 5
-    elif words > 160:
+    Generate high-quality prompts optimized for Google Imagen 4.0 Ultra.
+    Improved logic:
+    - Uses audio length instead of word count.
+    - Smarter scene selection (emotionally matched).
+    """
+
+    # Determine how many images to generate based on audio duration
+    if audio_seconds <= 20:
+        n = 2
+    elif audio_seconds <= 40:
         n = 4
-    elif words > 80:
-        n = 3
-    
-    logger.debug(f'Story length {words} words -> generating {n} prompts for Imagen 4.0.')
+    elif audio_seconds <= 60:
+        n = 6
+    else:
+        n = 7
+
+    logger.debug(f'Audio length {audio_seconds}s -> generating {n} prompts.')
+
     prompts = []
-    
-    # Extract key themes/words from story for context
+
     story_lower = story.lower()
-    has_action = any(word in story_lower for word in ['fight', 'battle', 'struggle', 'challenge', 'face'])
-    has_nature = any(word in story_lower for word in ['mountain', 'sea', 'storm', 'dawn', 'sky', 'forest'])
-    has_introspection = any(word in story_lower for word in ['thought', 'realized', 'understood', 'mind', 'soul'])
-    
+
+    # Thematic signals
+    has_nature = any(w in story_lower for w in ["mountain", "sky", "sunrise", "dawn", "wind", "nature"])
+    has_introspection = any(w in story_lower for w in ["think", "mind", "reflect", "realize", "understand", "breath"])
+    has_action = any(w in story_lower for w in ["walk", "run", "fight", "move", "train", "push"])
+
     for i in range(n):
-        # Rotate through visual styles for variety
+        # STYLE ROTATION
         style = VISUAL_STYLES[i % len(VISUAL_STYLES)]
-        
-        # Select scene element based on story themes and variety
+
+        # SCENE SELECTION LOGIC
         if i == 0:
-            # First image: establish mood with environment
-            if has_nature:
-                scene_base = SCENE_ELEMENTS[3]  # mountain/nature
-            elif has_introspection:
-                scene_base = SCENE_ELEMENTS[2]  # writing/journal
+            # Opening image → mood-setter
+            if has_introspection:
+                scene = SCENE_ELEMENTS[1]   # journaling
+            elif has_nature:
+                scene = SCENE_ELEMENTS[4]   # meditating at sunrise
             else:
-                scene_base = SCENE_ELEMENTS[0]  # Roman architecture
+                scene = SCENE_ELEMENTS[0]   # calm in chaos
         elif i == n - 1:
-            # Last image: impactful closing visual
+            # Closing image → transformation symbol
             if has_action:
-                scene_base = SCENE_ELEMENTS[7]  # athletic determination
+                scene = SCENE_ELEMENTS[5]   # training discipline
             else:
-                scene_base = SCENE_ELEMENTS[6]  # storm clearing (hope)
+                scene = SCENE_ELEMENTS[8]   # silhouette sunrise
         else:
-            # Middle images: rotate variety
-            scene_base = SCENE_ELEMENTS[(i + 1) % len(SCENE_ELEMENTS)]
-        
-        # Build Imagen-optimized prompt
-        # Note: Imagen works best with clear, descriptive language and natural phrasing
-        text = (
-            f"{scene_base}. "
+            # Middle frames → variety but aligned
+            if has_nature:
+                scene = SCENE_ELEMENTS[2]   # walking through fog
+            elif has_introspection:
+                scene = SCENE_ELEMENTS[6]   # gazing at horizon
+            else:
+                scene = SCENE_ELEMENTS[3]   # reading philosophy
+
+        # Build final prompt
+        prompt_text = (
+            f"{scene}. "
             f"Inspired by the stoic theme: {hook[:60].rstrip('.')}. "
             f"{style}. "
-            f"Vertical 9:16 portrait format. "
-            f"High quality, photorealistic. "
-            f"No text, no watermarks, no logos."
+            f"Vertical 9:16 aspect ratio. "
+            f"Ultra-realistic, cinematic, soft natural lighting. "
+            f"No text, no watermarks, no distortions."
         )
-        
-        prompts.append({'text': text})
-    
+
+        prompts.append({"text": prompt_text})
+
     logger.info(f'Generated {len(prompts)} Imagen 4.0-optimized prompts.')
     return prompts
