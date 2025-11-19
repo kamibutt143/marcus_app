@@ -1,0 +1,13 @@
+version: "3.8"
+services:
+  app:
+    container_name: marcus
+    build: .
+    volumes:
+      - ./:/app
+      - ./data:/data
+      - ./credentials.json:/app/credentials.json:ro
+    env_file:
+      - .env
+    stdin_open: true
+    tty: true

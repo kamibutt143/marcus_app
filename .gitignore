@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+ENV/
+env/
+
+# Environment variables
+.env
+.env.local
+
+# Google OAuth credentials (NEVER COMMIT)
+credentials.json
+*_token.pickle
+youtube_token.pickle
+drive_token.pickle
+token.pickle
+
+# Output data
+data/
+*.mp4
+*.mp3
+*.m4a
+*.png
+*.jpg
+*.jpeg
+*.ass
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+bgmusic/
+data/

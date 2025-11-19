@@ -1,0 +1,24 @@
+# Core dependencies
+requests==2.31.0
+python-dotenv==1.0.0
+
+# Google APIs
+google-auth==2.23.0
+google-api-python-client==2.108.0
+google-auth-oauthlib==1.1.0
+google-auth-httplib2==0.1.1
+gspread==5.9.0
+
+# Data validation
+pydantic==2.6.3
+
+# Audio/Video processing (Whisper for transcription)
+openai-whisper==20230606
+
+# Image generation (optional, Bytez SDK)
+bytez>=0.1.0
+
+# Note: ffmpeg is required but installed separately via system package manager
+# macOS: brew install ffmpeg
+# Linux: apt install ffmpeg
+# Windows: Download from ffmpeg.org
