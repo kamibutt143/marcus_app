@@ -37,123 +37,140 @@ def _slugify(text: str, max_len: int = 60) -> str:
 def generate_hook_and_story(quote_row):
     # Build system prompt using the quote and context fields
     prompt = (
-        "You are a viral YouTube Shorts scriptwriter specializing in stoic philosophy and ancient wisdom content.\n\n"
-        "**Your Mission:**\n"
-        "Craft a 60-second viral short that turns this quote into an unforgettable moment.\n\n"
-        "**Create 4 Elements:**\n\n"
-        "1) **HOOK** (0-3 seconds, 5-10 words):\n"
-        "   Format options:\n"
-        "   - Shocking question: \"What if everything you fear is a lie?\"\n"
-        "   - Bold claim: \"This ancient trick stops anxiety instantly.\"\n"
-        "   - Surprising stat: \"Marcus Aurelius did this every morning.\"\n"
+        "You are a viral YouTube Shorts scriptwriter specializing in Stoic philosophy, Marcus Aurelius, and ancient wisdom.\n"
+        "Your mission: Transform the quote below into a cinematic, emotionally gripping, high-retention 60-second YouTube Short.\n\n"
+        
+        "====================================================\n"
+        "CREATE THESE 5 ELEMENTS (IN THIS EXACT ORDER)\n"
+        "====================================================\n\n"
+
+        "1) **HOOK** (0–3 seconds, 5–10 words)\n"
+        "   Purpose: Stop the scroll instantly.\n"
+        "   Accepted formats:\n"
+        "   - Shocking question: \"Why do you fear what isn’t real?\"\n"
+        "   - Bold claim: \"Marcus Aurelius warned us about this.\"\n"
+        "   - Pattern interrupt: \"You're doing discipline wrong.\"\n"
         "   Requirements:\n"
-        "   - Pattern interrupt (stop the scroll)\n"
-        "   - Create curiosity gap\n"
         "   - Active voice, present tense\n"
-        "   - Relatable pain point or desire\n\n"
-        "2) **STORY** (4-55 seconds, 35-55 words):\n"
-        "   Structure: Setup → Conflict → Resolution\n"
-        "   - Open with a vivid scene (sensory details)\n"
-        "   - Introduce tension or contradiction\n"
-        "   - Show the wisdom in action (concrete example)\n"
-        "   - Connect to modern life (work, relationships, stress)\n"
-        "   - End with insight or transformation\n"
+        "   - Creates a curiosity gap\n"
+        "   - Connected to fear, stress, control, discipline\n\n"
+
+        "2) **STORY** (4–55 seconds, 55–75 words)\n"
+        "   Structure:\n"
+        "   - Scene (visual, sensory, vivid)\n"
+        "   - Conflict (internal struggle or tension)\n"
+        "   - Wisdom-in-action (show, don't explain)\n"
+        "   - Transformation (emotional shift)\n"
         "   Style:\n"
-        "   - Short sentences (5-8 words avg)\n"
-        "   - Contractions, conversational tone\n"
-        "   - Visual verbs (grabbed, whispered, shattered)\n"
-        "   - No abstract philosophy—paint a picture\n\n"
-        "3) **TITLE** (40-70 characters):\n"
-        "   Formula: [Emotional Hook] | [Benefit/Curiosity] | [Authority]\n"
-        "   Examples:\n"
-        "   - \"The Stoic Secret to Instant Calm | Marcus Aurelius\"\n"
-        "   - \"Why Smart People Stay Quiet | Ancient Wisdom Explained\"\n"
+        "   - 5–8 word sentences\n"
+        "   - Strong visual verbs\n"
+        "   - Modern, cinematic, emotional tone\n"
+        "   Retention Boosters:\n"
+        "   - Tension in the first two sentences\n"
+        "   - Rhythmic pacing\n"
+        "   - A surprising mid-story shift\n"
+        "   - Final line MUST be punchy (under 8 words)\n\n"
+
+        "3) **TITLE** (40–70 characters)\n"
+        "   Formula:\n"
+        "   [Emotional Hook] | [Curiosity] | [Authority]\n"
         "   Requirements:\n"
-        "   - Front-load keywords (first 3-4 words)\n"
-        "   - Use power words (secret, mistake, truth, why)\n"
-        "   - Capitalize major words\n\n"
-        "4) **TAGS** (8-12 tags):\n"
-        "   Strategy: 40% broad + 40% niche + 20% trending\n"
-        "   Broad: stoicism, philosophy, motivation, self improvement\n"
-        "   Niche: marcus aurelius, epictetus, stoic quotes, ancient wisdom\n"
-        "   Trending: mindset, personal growth, mental health, productivity\n"
+        "   - Start with keywords (Stoic, Marcus Aurelius, Ancient Wisdom)\n"
+        "   - Use power words (secret, truth, mistake, why)\n"
+        "   - Title Case\n\n"
+
+        "4) **TAGS** (8–12 tags)\n"
+        "   Include:\n"
+        "   - Broad: stoicism, philosophy, self improvement\n"
+        "   - Niche: marcus aurelius, stoic quotes, ancient wisdom\n"
+        "   - Trending: mindset, mental health, discipline\n"
         "   Format: comma-separated, lowercase\n\n"
-        "**Source Quote:**\n"
+
+        "5) **DESCRIPTION WITH EMOJIS (UNDER 1000 CHARACTERS)**\n"
+        "   Requirements:\n"
+        "   - 6–12 emojis throughout\n"
+        "   - Tone: poetic, stoic, inspiring\n"
+        "   - Mention: discipline, perspective, ancient wisdom, Marcus Aurelius\n"
+        "   - No horror elements\n"
+        "   - End with a soft CTA to subscribe\n\n"
+
+        "====================================================\n"
+        "SOURCE MATERIAL\n"
+        "====================================================\n"
         f"Quote: \"{quote_row.get('quotes')}\"\n"
         f"Theme: {quote_row.get('Theme')}\n"
         f"Application: {quote_row.get('Application')}\n"
         f"Historical Context: {quote_row.get('Context')}\n\n"
-        "**Output Format (exact):**\n"
-        "Hook: [hook]\n"
-        "Story: [story]\n"
-        "Title: [title]\n"
-        "Tags: [tag1, tag2, tag3, ...]\n\n"
-        "**Tone Guidelines:**\n"
-        "- Write like you're texting a friend profound advice\n"
-        "- Avoid: \"In today's world...\", \"It's important to...\", generic motivation\n"
-        "- Use: Specific details, surprising angles, conversational wisdom\n"
-        "- Test: Would this stop your scroll? Does it feel fresh?\n\n"
+
+        "====================================================\n"
+        "OUTPUT FORMAT (EXACT)\n"
+        "====================================================\n"
+        "Hook: [text]\n"
+        "Story: [text]\n"
+        "Title: [text]\n"
+        "Tags: [tag1, tag2, ...]\n"
+        "Description: [text with emojis]\n\n"
+
+        "Tone:\n"
+        "- Write like you're texting a friend profound advice.\n"
+        "- No clichés, no generic motivation.\n"
+        "- High visuals, high emotion, high retention.\n\n"
+        
         "Now create the viral short:"
     )
+
     payload = {
         'model': 'gpt-5-mini',
         'messages': [{'role': 'user', 'content': prompt}]
     }
+
     if not GPT_URL or not GPT_KEY:
         logger.error('GPT_URL or GPT_KEY not set in environment.')
         return None, None, None, None, None
+
     headers = {'Authorization': f'Bearer {GPT_KEY}'}
     r = requests.post(GPT_URL, headers=headers, json=payload, timeout=60)
     r.raise_for_status()
     body = r.json()
+
     try:
         content = body['choices'][0]['message']['content']
-    except (KeyError, IndexError) as e:
+    except (KeyError, IndexError):
         logger.error('Unexpected GPT response structure: %s', body)
         raise
-    # parse Hook, Story, Title, and Tags
-    if 'Story:' not in content:
-        logger.error('Missing "Story:" separator in model output.')
-        raise ValueError('Model output missing Story separator')
-    
-    # Extract each field
+
+    # Parse Output Fields
     lines = content.strip()
-    hook = ''
-    story = ''
-    title = ''
-    tags = ''
+
+    def extract_block(start_key, end_key=None):
+        if start_key not in lines:
+            return ""
+        start = lines.find(start_key) + len(start_key)
+        if end_key and end_key in lines[start:]:
+            end = lines.find(end_key, start)
+            return lines[start:end].strip()
+        else:
+            # return until end of text
+            return lines[start:].strip()
+
+    hook = extract_block("Hook:", "Story:")
+    story = extract_block("Story:", "Title:")
+    title = extract_block("Title:", "Tags:")
+    tags = extract_block("Tags:", "Description:")
+    description = extract_block("Description:", None)
     
-    # Parse Hook
-    if 'Hook:' in lines:
-        hook_start = lines.find('Hook:') + 5
-        hook_end = lines.find('Story:')
-        hook = lines[hook_start:hook_end].strip()
-    
-    # Parse Story
-    if 'Story:' in lines:
-        story_start = lines.find('Story:') + 6
-        story_end = lines.find('Title:') if 'Title:' in lines else len(lines)
-        story = lines[story_start:story_end].strip()
-    
-    # Parse Title (fallback to hook if missing)
-    if 'Title:' in lines:
-        title_start = lines.find('Title:') + 6
-        title_end = lines.find('Tags:') if 'Tags:' in lines else len(lines)
-        title = lines[title_start:title_end].strip()
+    # Parse tags more leniently
+    if "Tags:" in lines:
+        tags_section = lines.split("Tags:", 1)[1].strip()
+        tags = tags_section.split("\n")[0].strip()
     else:
-        title = hook  # Use hook as title if not provided
-        logger.debug('Title not provided by GPT, using hook as title')
-    
-    # Parse Tags
-    if 'Tags:' in lines:
-        tags_start = lines.find('Tags:') + 5
-        tags = lines[tags_start:].strip()
-    else:
-        # Generate default tags based on theme
         theme = quote_row.get('Theme', '').lower()
         tags = f"stoicism, motivation, wisdom, {theme}, self improvement, philosophy, mindset, personal growth"
-        logger.debug('Tags not provided by GPT, using defaults')
-    
+
     filename = _slugify(hook)
-    logger.debug(f'Generated hook: {hook} | title: {title} | filename: {filename} | tags: {tags[:50]}...')
-    return hook, story, title, tags, filename
+
+    logger.debug(
+        f'Generated hook: {hook} | title: {title} | tags: {tags[:40]}...'
+    )
+
+    return hook, story, title, tags, description, filename

@@ -113,16 +113,18 @@ def create_caption_video(
     word_timings: list[dict],
     output_path: str = None,
     font_size: int = 90,
-    font_color: str = "yellow",
-    stroke_color: str = "black",
     stroke_width: int = 8,
-    position: str = "center",
+    position: str = "bottom",
     add_emojis: bool = False,
-    emoji_size_multiplier: float = 1.3,
     font_file: str = None,
-    highlight_keywords: bool = True,
+    highlight_keywords: bool = False,
     uppercase: bool = True,
-    words_per_line: int = 1
+    words_per_line: int = 5,
+    hook_text: str | None = None,
+    hook_as_one_line: bool = True,
+    hook_font_size_multiplier: float = 1.25,
+    hook_animation: str = 'fade_in',  # options: 'fade_in', 'slide_up', 'none'
+    color_scheme: str | None = None,
 ) -> str:
 
     input_path = Path(input_video)
@@ -176,8 +178,21 @@ def create_caption_video(
         h = total_cs // 360000
         return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
-    primary_white = "&H00FFFFFF&"
-    primary_yellow = "&H0000FFFF&"
+    # Color palettes (ASS BGR hex with &H...& format)
+    PALETTES = {
+        'yellow': {'primary': '&H0000FFFF&', 'secondary': '&H00FFFF00&'},
+        'blue': {'primary': '&H00FF0000&', 'secondary': '&H00FF00FF&'},
+        'green': {'primary': '&H0000FF00&', 'secondary': '&H00FF00FF&'},
+        'red': {'primary': '&H0000FF00&', 'secondary': '&H0000FFFF&'},
+        'purple': {'primary': '&H00FF00FF&', 'secondary': '&H00FFFF00&'},
+        'white': {'primary': '&H00FFFFFF&', 'secondary': '&H00000000&'}
+    }
+
+    # color_scheme can be passed per-call or via env var
+    color_scheme = color_scheme or os.environ.get('CAPTION_COLOR_SCHEME', 'yellow')
+    palette = PALETTES.get(color_scheme, PALETTES['yellow'])
+    primary_white = '&H00FFFFFF&'
+    primary_yellow = palette['primary']
     outline = "&H00000000&"
 
     highlight_words = {
@@ -200,6 +215,14 @@ def create_caption_video(
         f"{alignment},10,10,{margin_v},1"
     )
 
+    # Hook style (larger font, same alignment)
+    hook_font_size = max(int(font_size * hook_font_size_multiplier), font_size + 4)
+    style_hook = (
+        f"Style: Hook,{fontname},{hook_font_size},{primary_yellow},{primary_yellow},"
+        f"{outline},&H00000000&,-1,0,0,0,100,100,0,0,1,{stroke_width},2,"
+        f"{alignment},10,10,{margin_v},1"
+    )
+
     header = [
         "[Script Info]", "ScriptType: v4.00+",
         "PlayResX: 1080", "PlayResY: 1920", "",
@@ -207,12 +230,70 @@ def create_caption_video(
         "Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,"
         "Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,"
         "Alignment,MarginL,MarginR,MarginV,Encoding",
-        style_default, style_highlight, "",
+        style_default, style_highlight, style_hook, "",
         "[Events]",
         "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text"
     ]
 
     events = []
+
+    # If user supplied a hook_text and wants it shown as a single line,
+    # attempt to find the hook prefix in the word timings and emit one
+    # ASS event covering that span. Then continue building events for
+    # the remainder of the transcript.
+    def _clean_word(s: str) -> str:
+        return re.sub(r"[^\w\s]", "", s.lower())
+
+    if hook_text and hook_as_one_line and word_timings:
+        hook_words = [w for w in hook_text.split() if w.strip()]
+        hook_clean = [_clean_word(w) for w in hook_words]
+
+        # Build a cleaned prefix of the word_timings to compare
+        prefix_clean = [_clean_word(wt["word"]) for wt in word_timings[: len(hook_clean)]]
+
+        # Determine how many words of the hook match the transcript prefix.
+        match_len = 0
+        for a, b in zip(hook_clean, prefix_clean):
+            if a == b:
+                match_len += 1
+            else:
+                break
+
+        # Fallback: if no words matched, still use the hook_word count if transcript long enough
+        if match_len == 0 and len(hook_clean) <= len(word_timings):
+            match_len = len(hook_clean)
+
+        if match_len > 0:
+            # Compute start and end timestamps for the hook span
+            hook_start = word_timings[0]["start"]
+            if match_len < len(word_timings):
+                hook_end = word_timings[match_len]["start"]
+            else:
+                hook_end = word_timings[match_len - 1]["end"]
+
+            start_ts = _format_ass_timestamp(hook_start)
+            end_ts = _format_ass_timestamp(hook_end)
+
+            hook_display = hook_text.upper() if uppercase else hook_text
+            # Choose the Hook style and optionally add ASS override tags for animation
+            hook_text_escaped = hook_display.replace('{', '\{').replace('}', '\}')
+            override = ''
+            if hook_animation == 'fade_in':
+                # fade in for 300ms
+                override = '{\\fad(300,0)}'
+            elif hook_animation == 'slide_up':
+                # slide up from a little lower to final position (approx values)
+                # Use center X (540) and move from start_y to end_y
+                start_y = margin_v + 300
+                end_y = margin_v
+                override = f"{{\\move(540,{start_y},540,{end_y})}}"
+
+            events.append(
+                f"Dialogue: 0,{start_ts},{end_ts},Hook,,0,0,0,,{override}{hook_text_escaped}"
+            )
+
+            # Trim the used word timings so normal caption logic handles the rest
+            word_timings = word_timings[match_len:]
 
     # --------------------------------------------
     #         FIXED: CONTINUOUS CAPTION LOGIC
@@ -277,7 +358,8 @@ def create_caption_video(
                     word = word_timings[j]["word"].upper() if uppercase else word_timings[j]["word"]
 
                     if j == i:
-                        caption_parts.append(f"{{\\c&H0000FFFF&}}{word}{{\\c}}")
+                        # Inline color for the currently-spoken word using palette primary
+                        caption_parts.append("{\\c" + primary_yellow + "}" + word + "{\\c}")
                     else:
                         caption_parts.append(word)
 
