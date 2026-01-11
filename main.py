@@ -7,9 +7,9 @@ from dotenv import load_dotenv
 from pathlib import Path as _PathForDotenv
 # Explicitly load .env from the project root (same dir as main.py)
 load_dotenv(dotenv_path=_PathForDotenv(__file__).parent / '.env')
-
-from modules import captions
-from modules import sheets, gpt_client, drive_uploader, prompts, image_gen, tts, video_builder, utils, youtube_uploader
+import json
+from modules import captions, thumbnail
+from modules import sheets, gpt_client, drive_uploader, image_gen, tts, video_builder, utils, youtube_uploader
 
 # Logging setup
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
@@ -35,14 +35,14 @@ def fetch_quote():
 
 def generate_content(quote_row):
     logger.info('Generating hook, story, title, and tags...')
-    hook, story, title, tags, description, filename = gpt_client.generate_hook_and_story(quote_row)
+    hook, story, cta, title, tags, description, filename = gpt_client.generate_hook_and_story(quote_row)
     # logger.info(f'Hook: {hook}')
     # logger.info(f'Story: {story}')
     # logger.info(f'Title: {title}')
     # logger.info(f'Tags: {tags}')
     # logger.info(f'Description: {description}')
     # logger.info(f'Filename slug: {filename}')
-    return hook, story, title, tags, description, filename
+    return hook, story, cta, title, tags, description, filename
 
 
 def prepare_item_folders(filename):
@@ -64,7 +64,21 @@ def run_once(dry_run: bool = False):
         return
 
     # 2. Generate hook, story, title, tags, and description
-    hook, story, title, tags, description, filename = generate_content(quote_row)
+    hook, story, cta, title, tags, description, filename = generate_content(quote_row)
+    shortTitle = gpt_client.generate_title(title, hook)
+    fbtags = "#" + (tags.replace(' ', '')).replace(",", " #")
+
+    logger.info(f'Hook: {hook}')
+    logger.info(f'Story: {story}')
+    logger.info(f'CTA: {cta}')
+    logger.info(f'Title: {title}')
+    logger.info(f'Short Title: {shortTitle}')
+    logger.info(f'Tags: {tags}')
+    logger.info(f'FB Tags: {fbtags}')
+    logger.info(f'Description: {description}')
+    logger.info(f'Filename slug: {filename}')
+
+    exit(0)
     
     item_folder, images_folder, voice_folder, videos_folder = prepare_item_folders(filename)
     
@@ -73,8 +87,11 @@ def run_once(dry_run: bool = False):
         return
     
     # 3. Generate TTS audio
-    voice = f"{hook} {story}"
-    audio_path = tts.generate_tts(voice, voice_folder, filename)
+    voice = f"{hook} {story} {cta}"
+    audio_path = tts.tts_get(
+        script=voice, 
+        output_file= voice_folder / f"{filename}.wav"
+    )
     #logger.info(f'Audio saved to: audio_path={audio_path}')
     
     # Optional: mix background music under voiceover if configured
@@ -95,20 +112,14 @@ def run_once(dry_run: bool = False):
     logger.info(f'Audio duration: {audio_length_sec:.1f}s')
     
     # 5. Generate image prompts
-    prompt_items = prompts.generate_prompts_for_story(hook, story, audio_length_sec)
+    prompt_items = gpt_client.generate_prompts_for_story(hook, story, cta, audio_length_sec)
     
     # prompt_items = [{'text': 'person helping stranger in urban setting while others walk past, showing compassion in action. Inspired by the stoic theme: Stop arguing. Be the example today. photorealistic, cinematic lighting, golden hour glow, film photography aesthetic. Vertical 9:16 portrait format. High quality, photorealistic. No text, no watermarks, no logos.'}, {'text': 'person standing firm as storm clears behind them on hilltop, representing resilience. Inspired by the stoic theme: Stop arguing. Be the example today. dramatic atmosphere, volumetric lighting, deep shadows, rich color palette. Vertical 9:16 portrait format. High quality, photorealistic. No text, no watermarks, no logos.'}]
-    #logger.info(f'Prompts: {prompt_items}')
+    logger.info(f'Prompts: {prompt_items}')
 
     # 6. Generate images
     images = image_gen.generate_images(prompt_items, images_folder)    
     #logger.info(f'Generated images: {images}')
-
-    # 7. Scale images to consistent 9:16 dimensions
-    # scaled_images = []
-    # for img_path in images:
-    #     scaled = utils.scale_image_to_9_16(img_path)
-    #     scaled_images.append(scaled)
 
     #images=['./data/what_if_your_problem_is_the_path/images/image_1763494548794.png','./data/what_if_your_problem_is_the_path/images/image_1763494585602.png']
     
@@ -117,14 +128,15 @@ def run_once(dry_run: bool = False):
     #video_path='./data/what_if_your_problem_is_the_path/videos/what_if_your_problem_is_the_path.mp4'
     
     # 9. Generate word-level timestamps for captions
-    transcript = f"{hook} {story}"
+    transcript = f"{hook} {story} {cta}"
     word_timings = captions.generate_word_timestamps(audio_path, transcript)
     
     #10. Create captioned video
     captioned_video = captions.create_caption_video(
         video_path,
         word_timings,
-        hook_text = hook
+        hook_text = hook,
+        cta_text = cta
     )
     #captioned_video='./data/what_if_your_problem_is_the_path/videos/what_if_your_problem_is_the_path_captioned.mp4'
     #logger.info(f'Captioned video saved to: {captioned_video}')
@@ -154,8 +166,11 @@ def run_once(dry_run: bool = False):
         'title': title,
         'description': description,
         'hook': hook,
+        'cta': cta,
         'story': story,
         'tags': [t.strip() for t in tags.split(',') if t.strip()],
+        'shortTitle': shortTitle,
+        'fbtags': fbtags,
         'categoryId': os.environ.get('DEFAULT_YOUTUBE_CATEGORY', '22'),
         'schedule': None,
         'created_at': datetime.now(timezone.utc).isoformat()
@@ -170,6 +185,13 @@ def run_once(dry_run: bool = False):
         logger.error(f'Failed to write metadata.json: {e}')
 
     logger.info(f'Wrote metadata to: {metadata_path}')
+
+    thumbnail_path = thumbnail.create_thumbnail(hook=hook, script=story, folderPath=export_item)
+    logger.info(f'Thumbnail created at: {thumbnail_path}')
+    
+    if thumbnail_path:
+        video_builder.add_thumbnail_cover(str(export_video_path), str(thumbnail_path))
+        logger.info(f'Added thumbnail cover to video: {export_video_path}')
     
     # Optionally upload the exported folder to Google Drive
     uploaded = drive_uploader.upload_folder_to_drive(
@@ -180,9 +202,31 @@ def run_once(dry_run: bool = False):
     logger.info(f'Uploaded folder to Google Drive: {uploaded}')
 
     logger.info('Done.')
-    sheets.mark_done(quote_row, filename)
+    sheets.mark_done(quote_row, videoFileId=uploaded['video.mp4'], thumbnailId=uploaded.get('image_thumbnail.png'), filename=filename)
+
+
+def youtube_meta():
+    json_path="./temp.json"
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    for item in data:
+        video_id = item["id"]
+        title = item.get("title")
+        concise_title = image_gen.generate_youtube_title(title)
+        logger.info(f'Generated concise title: {concise_title}')
+
+        description = item.get("description")
+        tags = item.get("tags")
+
+        print(f"Updating {video_id} ...")
+        exit(0)
+
+    
 
 if __name__ == '__main__':
+    # youtube_meta()
+    # exit(0)
     for i in range(10):
         run_once()
+        #exit(0)
         time.sleep(5)

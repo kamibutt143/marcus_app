@@ -13,7 +13,7 @@ SCOPES = [
 def run_oauth_flow():
     # Load OAuth client (same as your creds.json)
     flow = InstalledAppFlow.from_client_secrets_file(
-        "creds.json",
+        "credentials.json",
         scopes=SCOPES,
         redirect_uri="http://localhost:8080/"
     )

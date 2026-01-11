@@ -99,6 +99,79 @@ def generate_tts(story, voice_folder, filename=None):
     logger.info('TTS audio saved: %s', path)
     return path
 
+def tts_get_sentences(sentences: list[str], output_dir, speaker_id="p240", server_url="http://localhost:5002"):
+    """
+    Generate TTS audio for each sentence in the text.
+
+    Args:
+        text (str): Text to convert to speech.
+        output_dir (str): Directory to save WAV files.
+        speaker_id (str): Speaker ID.
+        server_url (str): Coqui TTS server URL.
+
+    Returns:
+        List[str]: Paths to generated audio files.
+    """
+    # Ensure output directory exists
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
+
+    # Split text into sentences using punctuation
+    #sentences = re.split(r'(?<=[.!?]) +', text.strip())
+
+    audio_files = []
+
+    for i, sentence in enumerate(sentences, start=1):
+        out_file = Path(output_dir) / f"sentence_{i}.wav"
+        payload = {
+            "text": sentence,
+            "speaker_id": speaker_id,
+            "style_wav": "",
+            "language_id": ""
+        }
+
+        response = requests.get(f"{server_url}/api/tts", params=payload, stream=True)
+        if response.status_code == 200:
+            with open(out_file, "wb") as f:
+                for chunk in response.iter_content(chunk_size=8192):
+                    f.write(chunk)
+            print(f"Audio saved: {out_file}")
+            audio_files.append(str(out_file))
+        else:
+            print(f"Error {response.status_code}: {response.text}")
+
+    return audio_files
+
+def tts_get(script: str, output_file, speaker_id="p364", server_url="http://localhost:5002"):
+    """
+    Generate TTS audio for each sentence in the text.
+
+    Args:
+        text (str): Text to convert to speech.
+        output_file (str): Path to save the WAV file.
+        speaker_id (str): Speaker ID.
+        server_url (str): Coqui TTS server URL.
+
+    Returns:
+        str: Path to the generated audio file.
+    """
+
+    payload = {
+        "text": script,
+        "speaker_id": speaker_id,
+        "style_wav": "",
+        "language_id": ""
+    }
+
+    response = requests.get(f"{server_url}/api/tts", params=payload, stream=True)
+    if response.status_code == 200:
+        with open(output_file, "wb") as f:
+            for chunk in response.iter_content(chunk_size=8192):
+                f.write(chunk)
+        print(f"Audio saved: {output_file}")
+    else:
+        print(f"Error {response.status_code}: {response.text}")
+
+    return output_file
 
 def suggest_voice_vibe(script: str) -> dict | None:
     """Ask the GPT API to suggest a short `voice` and `vibe` for a motivational script.

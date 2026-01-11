@@ -219,3 +219,86 @@ def generate_images(prompts: List[dict], images_folder: str) -> List[str]:
 
     logger.info('Generated %d images.', len(paths))
     return paths
+
+def generate_youtube_title(title: str) -> str:
+    """Generate one image via HTTP API fallback. Returns path or None."""
+    if not requests:
+        logger.error('requests library not available')
+        return None
+    if not IMAGE_URL or not IMAGE_KEY:
+        logger.error('IMAGE_URL/IMAGE_KEY not configured')
+        return None
+    max_attempts = 3  
+    url = IMAGE_URL.rstrip('/') + f"/openai/v1/chat/completions"
+    attempt = 0
+    while attempt < max_attempts:
+        attempt += 1
+
+        headers = {
+            'Authorization': IMAGE_KEY,
+            'Content-Type': 'application/json',
+        }
+        
+        prompt = (
+            "Based on the input title and hook, create a shorter, viral title in the format: "
+            "[Topic] | [Emotional Hook]. Add 1–2 fitting emojis for extra appeal.\n\n"
+            "The generated title must automatically include the tags. "
+            "Next, generate 8–10 relevant hashtags for the video, mixing in "
+            "#motivation #quotes #inspiration #mindset #success.\n"
+            "Output the final title and hashtags in a single line, with a maximum total length of 100 characters.\n\n"
+            f"Input Title: {title}\n\n"
+            "Output:"
+        )
+        payload = {
+            "model": "openai/gpt-4",
+            "messages": [
+                {"role": "system", "content": "You are a helpful assistant that generates concise YouTube Short titles. "
+                       "Title length including hashtags should not exceed 100 characters."},
+                {"role": "user", "content": prompt}
+            ],
+            "max_tokens": 150,
+            "temperature": 0.7,
+            "n": 1,
+            "stop": None
+        }
+
+        timeout_param = _parse_timeout(os.environ.get('IMAGE_TIMEOUT', IMAGE_TIMEOUT))
+        r = requests.post(url, headers=headers, json=payload, timeout=timeout_param)
+        
+        body = None
+        try:
+            body = r.json()
+            #{'id': 'chatcmpl-CikMIo5zPDISTLHIWMDLbOn3fS8e8', 'object': 'chat.completion', 'created': 1764780670, 'model': 'gpt-4-0613', 'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': '"Aurelius Wisdom | Life Discipline 📚💡 #motivation #quotes #inspiration"\n\nHashtags: #MarcusAurelius #Stoicism #Discipline #LifeLessons #WisdomQuotes #Motivational #Inspirational #LightOfDiscipline.', 'refusal': None, 'annotations': []}, 'logprobs': None, 'finish_reason': 'stop'}], 'usage': {'prompt_tokens': 161, 'completion_tokens': 58, 'total_tokens': 219, 'prompt_tokens_details': {'cached_tokens': 0, 'audio_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 0, 'audio_tokens': 0, 'accepted_prediction_tokens': 0, 'rejected_prediction_tokens': 0}}, 'service_tier': 'default', 'system_fingerprint': None}
+            content = body['choices'][0]['message']['content']
+            return content.strip()
+        except Exception:
+            logger.debug('HTTP response not JSON; len=%d', len(r.content))
+            print(body)
+    
+        return None
+    
+def enforce_100_char_limit(title, hashtags):
+    """
+    Ensures title + hashtags <= 100 characters.
+    Trims hashtags if needed.
+    """
+    base = title.strip()
+    tag_str = " ".join(hashtags)
+    combined = f"{base} {tag_str}"
+
+    if len(combined) <= 100:
+        return combined
+
+    # Trim hashtags until it fits
+    while len(combined) > 100 and hashtags:
+        hashtags.pop()  # remove the last hashtag
+        tag_str = " ".join(hashtags)
+        combined = f"{base} {tag_str}"
+
+    # If still too long, truncate title
+    if len(combined) > 100:
+        excess = len(combined) - 100
+        base = base[:-excess-1]  # leave space for a space
+        combined = f"{base} {tag_str}"
+
+    return combined
